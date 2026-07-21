@@ -21,6 +21,10 @@ wifi_ssid: "YOUR_WIFI_SSID"
 wifi_password: "YOUR_WIFI_PASSWORD"
 ```
 
+## Home Assistant Projects
+
+- [SilverCloud](silvercloud/README.md)
+
 ## Templates
 
 Generic, experimental C code that can be shared among different projects. Does not work as is, needs heavy adaptation.
