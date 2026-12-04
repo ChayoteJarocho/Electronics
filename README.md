@@ -9,6 +9,7 @@ Repo where I share my learnings about electronics, my projects, my designs and m
 
 ## ESPHome Projects
 
+- [Doorbell](siren/README.md)
 - [Siren](siren/README.md)
 
 ## Home Assistant Projects
