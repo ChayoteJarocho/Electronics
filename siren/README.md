@@ -66,37 +66,50 @@ Similarly, if STEADY is used, then the siren's STEADY cable should be connected 
 
 ## The code
 
-Here's the template used for this Arduino project: [siren.yaml](siren.yaml)
+Here's the template used for this ESPHOME project: [siren.yaml](siren.yaml)
 
-The secrets are stored in the root folder of this repo so they get imported indirectly vias the [secrets.yaml](secrets.yaml) file from this subfolder. That file contains the IP address of Home Assistant, the WIFI SSID and the WIFI password. Note that the WIFI should be the same network where Home Assistant is connected.
+Modify the [`secrets.yaml`](secrets.yaml) file so that it indicates the real IP address of Home Assistant, the WIFI SSID and the WIFI password. Note that the WIFI should be the same network where Home Assistant is connected.
 
 The yaml code enables one GPIO pin: D2, which controls Yelp.
 
 IMPORTANT NOTE: This code won't enforce playing only one siren sound at a time if a second pin is added. To ensure only one gets played, the buttons should be changed to a radio button that chooses OFF, YELP or STEADY.
+
 
 ## Compiling and uploading
 
 To install the esphome compiler and uploader, create a Python virtual environment in the root folder of this repo and then load it:
 
 ```
-cd $REPOS/Electronics
-python -m venv venv
-source venv/bin/activate
+$ cd $REPOS/Electronics/siren
+$ python -m venv venv
+$ source venv/bin/activate
 ```
 
 Install esphome via pip:
 
 ```
-pip install esphome
+$ pip install esphome
 ```
 
 Connect via USB your esp32 device, then run the command:
 
 ```
-esphome run siren/siren.yaml
+$ esphome run siren.yaml
 ```
 
 The program will ask you to confirm how to upload the code. Select the USB option, it should've detected your connected ESP32 device automatically.
+
+Subsequent compilations can be sent without having the USB cable connected. Instead, if the computer is connected to the same wifi network as the esphome device, and you know its IP address, you can upload the compiled code uisng the `--device` argument with the IP address:
+
+```
+$ esphome run siren.yaml --device XXX.XXX.XXX.XXX
+```
+
+To view the logs, you can also connect wirelessly:
+
+```
+$ esphome logs siren.yaml --device XXX.XXX.XXX.XXX
+```
 
 ## Home Assistant
 

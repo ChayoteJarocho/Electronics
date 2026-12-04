@@ -1,0 +1,338 @@
+# Reusable lines
+
+substitutions:
+  song_v12: "labamba:d=4,o=7,b=180:8f,8f,8f,8f,f,8e,c,8c,8c,8c,d,8b6,d,8f,8e,8d,8e,2c"
+  song_v15: "cucaracha:d=4,o=7,b=180:8c,8c,8c,f.,a,8c,8c,8c,f.,a,8f,8f,8e,8e,8d,8d,2c"
+  rf_protocol: 1
+  v12_name: "doorbell v12"
+  v15_name: "doorbell v15"
+
+# ESPHOME configuration for the ESP32 module and circuit
+
+esphome:
+  name: doorbell-rf32
+  friendly_name: Doorbell RF32
+  on_boot:
+    - priority: 600
+      then:
+        - light.turn_on:
+            id: status_led
+            red: 100%
+            green: 100%
+            blue: 0%
+            brightness: 100%
+            effect: "Blink"
+    - priority: -100
+      then:
+        - globals.set:
+            id: booting
+            value: "false"
+        - script.execute: blink_green
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+  ap:
+    ssid: "Doorbell-RF32 Fallback"
+    password: !secret ap_password
+  on_connect:
+    - if:
+        condition:
+          lambda: "return !id(booting);"
+        then:
+          - script.execute: blink_green
+  on_disconnect:
+    - if:
+        condition:
+          lambda: "return !id(booting);"
+        then:
+          - script.stop: blink_green
+          - script.stop: blink_cyan
+          - script.stop: blink_white
+          - script.execute: led_idle
+
+captive_portal:
+
+globals:
+  - id: booting
+    type: bool
+    initial_value: "true"
+
+output:
+  - platform: ledc
+    pin: GPIO33
+    id: led_red
+    channel: 0
+  - platform: ledc
+    pin: GPIO25
+    id: led_green
+    channel: 1
+  - platform: ledc
+    pin: GPIO26
+    id: led_blue
+    channel: 2
+  - platform: ledc
+    pin: GPIO32
+    id: piezo_out
+    channel: 4
+
+light:
+  - platform: rgb
+    id: status_led
+    name: "Status LED"
+    internal: true
+    red: led_red
+    green: led_green
+    blue: led_blue
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 0s
+    effects:
+      - pulse:
+          name: "Blink"
+          transition_length: 0s
+          update_interval: 500ms
+          min_brightness: 0%
+          max_brightness: 100%
+
+rtttl:
+  output: piezo_out
+  id: chime
+
+# Scripts for LED coloring and blinking
+
+script:
+  - id: led_idle
+    then:
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - light.turn_off: status_led
+          else:
+            - light.turn_on:
+                id: status_led
+                red: 100%
+                green: 0%
+                blue: 0%
+                brightness: 100%
+                effect: None
+
+  - id: blink_green
+    mode: restart
+    then:
+      - script.stop: blink_cyan
+      - script.stop: blink_white
+      - light.turn_on:
+          id: status_led
+          red: 0%
+          green: 100%
+          blue: 0%
+          brightness: 100%
+          effect: "Blink"
+      - delay: 5s
+      - script.execute: led_idle
+
+  - id: blink_cyan
+    mode: restart
+    then:
+      - script.stop: blink_green
+      - script.stop: blink_white
+      - light.turn_on:
+          id: status_led
+          red: 0%
+          green: 100%
+          blue: 100%
+          brightness: 100%
+          effect: "Blink"
+      - delay: 2s
+      - script.execute: led_idle
+
+  - id: blink_white
+    mode: restart
+    then:
+      - script.stop: blink_green
+      - script.stop: blink_cyan
+      - light.turn_on:
+          id: status_led
+          red: 100%
+          green: 100%
+          blue: 100%
+          brightness: 100%
+          effect: "Blink"
+      - delay: 2s
+      - script.execute: led_idle
+
+# 433MHz receiver configuration
+
+remote_receiver:
+  pin:
+    number: GPIO13
+    inverted: false
+  dump:
+    - rc_switch
+  tolerance: 60%
+  filter: 250us
+  idle: 4ms
+  filter_symbols: 20
+
+binary_sensor:
+  - platform: remote_receiver
+    name: "Doorbell ${v12_name}"
+    rc_switch_raw:
+      code: "110110110000001100101110"
+      protocol: ${rf_protocol}
+    filters:
+      - delayed_off: 2s
+    on_press:
+      - logger.log: "Doorbell ${v12_name} pressed"
+      - rtttl.play: "${song_v12}"
+      - script.execute: blink_cyan
+
+  - platform: remote_receiver
+    name: "Doorbell ${v15_name}"
+    rc_switch_raw:
+      code: "100001111101100110101110"
+      protocol: ${rf_protocol}
+    filters:
+      - delayed_off: 2s
+    on_press:
+      - logger.log: "Doorbell ${v15_name} pressed"
+      - rtttl.play: "${song_v15}"
+      - script.execute: blink_white
+
+# Testing web server configuration
+
+web_server:
+  port: 80
+  include_internal: true
+
+button:
+  - platform: template
+    name: "Test Yellow"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 100%
+          green: 100%
+          blue: 0%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test Red"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 100%
+          green: 0%
+          blue: 0%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test Green"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 0%
+          green: 100%
+          blue: 0%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test Blue"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 0%
+          green: 0%
+          blue: 100%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test White"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 100%
+          green: 100%
+          blue: 100%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test Cyan"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 0%
+          green: 100%
+          blue: 100%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test Purple"
+    internal: true
+    on_press:
+      - light.turn_on:
+          id: status_led
+          red: 100%
+          green: 0%
+          blue: 100%
+          brightness: 100%
+          effect: None
+      - delay: 2s
+      - script.execute: led_idle
+
+  - platform: template
+    name: "Test ${v12_name} (cyan + chime)"
+    internal: true
+    on_press:
+      - rtttl.play: "${song_v12}"
+      - script.execute: blink_cyan
+
+  - platform: template
+    name: "Test ${v15_name} (white + chime)"
+    internal: true
+    on_press:
+      - rtttl.play: "${song_v15}"
+      - script.execute: blink_white
