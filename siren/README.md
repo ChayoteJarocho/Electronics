@@ -68,11 +68,12 @@ Similarly, if STEADY is used, then the siren's STEADY cable should be connected 
 
 Here's the template used for this Arduino project: [siren.yaml](siren.yaml)
 
-The secrets are stored in the root folder of this repo so they get imported indirectly vias the [secrets.yaml](secrets.yaml) file from this subfolder. That file contains the IP address of Home Assistant, the WIFI SSID and the WIFI password. Note that the WIFI should be the same network where Home Assistant is connected.
+Modify the `secrets.yaml` file so that it indicates the real IP address of Home Assistant, the WIFI SSID and the WIFI password. Note that the WIFI should be the same network where Home Assistant is connected.
 
 The yaml code enables one GPIO pin: D2, which controls Yelp.
 
 IMPORTANT NOTE: This code won't enforce playing only one siren sound at a time if a second pin is added. To ensure only one gets played, the buttons should be changed to a radio button that chooses OFF, YELP or STEADY.
+
 
 ## Compiling and uploading
 
